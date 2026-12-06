@@ -1,0 +1,120 @@
+name: part1-hadoop
+
+x-hadoop-base: &hadoop-base
+  image: apache/hadoop:3.4.1
+  env_file: ./hadoop.conf
+  restart: unless-stopped
+
+services:
+  namenode:
+    <<: *hadoop-base
+    hostname: namenode
+    command: ["hdfs", "namenode"]
+    environment:
+      ENSURE_NAMENODE_DIR: /data/dfs/name
+    ports:
+      - "9870:9870"
+    volumes:
+      - namenode-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9870/ > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+
+  datanode1:
+    <<: *hadoop-base
+    hostname: datanode1
+    command: ["hdfs", "datanode"]
+    environment:
+      WAITFOR: namenode:8020
+    volumes:
+      - datanode1-data:/data
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  datanode2:
+    <<: *hadoop-base
+    hostname: datanode2
+    command: ["hdfs", "datanode"]
+    environment:
+      WAITFOR: namenode:8020
+    volumes:
+      - datanode2-data:/data
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  datanode3:
+    <<: *hadoop-base
+    hostname: datanode3
+    command: ["hdfs", "datanode"]
+    environment:
+      WAITFOR: namenode:8020
+    volumes:
+      - datanode3-data:/data
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  resourcemanager:
+    <<: *hadoop-base
+    hostname: resourcemanager
+    command: ["yarn", "resourcemanager"]
+    environment:
+      WAITFOR: namenode:8020
+    ports:
+      - "8088:8088"
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  nodemanager:
+    <<: *hadoop-base
+    hostname: nodemanager
+    command: ["yarn", "nodemanager"]
+    environment:
+      WAITFOR: resourcemanager:8032
+    depends_on:
+      - resourcemanager
+
+  # Добавление событий (events.csv) в HDFS
+  # Предварительно требуется генерация с помощью скрипта ./generator/generate_events.py
+  init:
+    <<: *hadoop-base
+    restart: "no"
+    command: ["bash", "/opt/init/init.sh"]
+    environment:
+      WAITFOR: namenode:8020
+    volumes:
+      - ./init:/opt/init:ro
+      - ./data:/opt/data:ro
+    depends_on:
+      namenode:
+        condition: service_healthy
+      datanode1:
+        condition: service_started
+      datanode2:
+        condition: service_started
+      datanode3:
+        condition: service_started
+
+  # Контейнер для запуска MapReduce-задач и fsck: docker compose run --rm client ...
+  client:
+    <<: *hadoop-base
+    profiles: ["tools"]
+    command: ["sleep", "infinity"]
+    environment:
+      WAITFOR: namenode:8020
+    volumes:
+      - ./mapreduce:/opt/mapreduce:ro
+      - ./scripts:/opt/scripts:ro
+      - ./output:/opt/output
+
+volumes:
+  namenode-data:
+  datanode1-data:
+  datanode2-data:
+  datanode3-data:
