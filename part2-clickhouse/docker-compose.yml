@@ -1,0 +1,25 @@
+name: part2-clickhouse
+
+services:
+  #SingleNode ClickHouse
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    hostname: clickhouse
+    restart: unless-stopped
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    environment:
+      CH_DEFAULT_PASSWORD: default_secret
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user default --password \"$$CH_DEFAULT_PASSWORD\" --query 'SELECT 1' &> /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+volumes:
+  clickhouse-data:
