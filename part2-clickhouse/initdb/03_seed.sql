@@ -10,7 +10,7 @@ SELECT
     country,
     if(event_type IN ('view', 'click'),
        toDecimal64(0, 2),
-       toDecimal64(round(exp(3 + randNormal() * 1.5), 2), 2)) AS amount
+       toDecimal64(round(exp(3 + randNormal(0, 1) * 1.5), 2), 2)) AS amount
 FROM
 (
     SELECT
