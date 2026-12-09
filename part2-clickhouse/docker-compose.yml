@@ -15,7 +15,7 @@ services:
       - clickhouse-data:/var/lib/clickhouse
       - ./initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "clickhouse-client --user default --password \"$$CH_DEFAULT_PASSWORD\" --query 'SELECT 1' &> /dev/null"]
+      test: ["CMD-SHELL", "clickhouse-client --user default --password \"$$CH_DEFAULT_PASSWORD\" --query 'SELECT 1' > /dev/null 2>&1"]
       interval: 10s
       timeout: 5s
       retries: 18
